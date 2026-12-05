@@ -2,6 +2,7 @@ package com.classroom.manager.data
 
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.Ignore
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -23,9 +24,11 @@ data class StudentReportSummary(
     val lateCount: Int,
     val totalPoints: Int,
     val positiveCount: Int,
-    val negativeCount: Int,
-    val behaviorDetails: List<BehaviorDetailEntry> = emptyList()
-)
+    val negativeCount: Int
+) {
+    @Ignore
+    var behaviorDetails: List<BehaviorDetailEntry> = emptyList()
+}
 
 @Dao
 interface ClassroomDao {
