@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -26,12 +28,30 @@ import com.classroom.manager.reports.ReportPeriod
 import com.classroom.manager.ui.ClassroomViewModel
 import java.time.LocalDate
 
+private val AppColorScheme = lightColorScheme(
+    primary = Color(0xFF1565C0),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD6E4FF),
+    onPrimaryContainer = Color(0xFF001B3E),
+    secondary = Color(0xFF00796B),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFC8ECE7),
+    onSecondaryContainer = Color(0xFF00201C),
+    background = Color(0xFFF5F7FB),
+    onBackground = Color(0xFF1A1C1E),
+    surface = Color.White,
+    onSurface = Color(0xFF1A1C1E),
+    surfaceVariant = Color(0xFFE9EEF6),
+    onSurfaceVariant = Color(0xFF42474E),
+    error = Color(0xFFC62828)
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme {
+                MaterialTheme(colorScheme = AppColorScheme) {
                     ClassroomApp()
                 }
             }
@@ -52,18 +72,34 @@ fun ClassroomApp(vm: ClassroomViewModel = viewModel()) {
     var classroomToDelete by remember { mutableStateOf<Classroom?>(null) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                ),
                 title = {
-                    Column {
-                        Text(
-                            text = selectedClass?.name ?: "الإدارة الصفية",
-                            fontWeight = FontWeight.Bold
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.School,
+                            contentDescription = null
                         )
-                        if (!selectedClass?.subject.isNullOrBlank()) {
+                        Column {
                             Text(
-                                text = selectedClass?.subject ?: "",
-                                style = MaterialTheme.typography.bodySmall
+                                text = selectedClass?.name ?: "الإدارة الصفية",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = selectedClass?.subject?.takeIf { it.isNotBlank() }
+                                    ?: "متابعة الحضور والسلوك والتقارير",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -84,7 +120,10 @@ fun ClassroomApp(vm: ClassroomViewModel = viewModel()) {
             )
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 4.dp
+            ) {
                 NavigationBarItem(
                     selected = currentTab == 0,
                     onClick = { currentTab = 0 },
@@ -118,28 +157,64 @@ fun ClassroomApp(vm: ClassroomViewModel = viewModel()) {
                 .padding(padding)
         ) {
             if (classrooms.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 2.dp
                 ) {
-                    items(classrooms) { room ->
-                        FilterChip(
-                            selected = room.id == selectedClassId,
-                            onClick = { vm.selectClassroom(room.id) },
-                            label = { Text(room.name) }
-                        )
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(classrooms) { room ->
+                            FilterChip(
+                                selected = room.id == selectedClassId,
+                                onClick = { vm.selectClassroom(room.id) },
+                                label = {
+                                    Text(
+                                        text = room.name,
+                                        fontWeight = if (room.id == selectedClassId) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
                     }
                 }
             }
 
             if (classrooms.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Button(onClick = { showAddClassDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("إضافة أول فصل دراسي")
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.School,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Text(
+                                text = "لا توجد فصول مضافة بعد",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Button(
+                                onClick = { showAddClassDialog = true },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("إضافة أول فصل دراسي")
+                            }
+                        }
                     }
                 }
             } else {
@@ -202,23 +277,54 @@ fun AttendanceScreen(vm: ClassroomViewModel) {
     val date by vm.selectedDate.collectAsState()
     var studentToDelete by remember { mutableStateOf<Student?>(null) }
 
+    val presentCount = attendance.values.count { it == AttendanceStatus.PRESENT }
+    val absentCount = attendance.values.count { it == AttendanceStatus.ABSENT }
+    val lateCount = attendance.values.count { it == AttendanceStatus.LATE }
+
     Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
-            Text("تاريخ اليوم: $date", fontWeight = FontWeight.SemiBold)
-            OutlinedButton(onClick = { vm.markAllPresent() }) {
-                Text("تحضير الجميع")
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("تاريخ اليوم: $date", fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = { vm.markAllPresent() },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("تحضير الجميع")
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("الطلاب: ${students.size}", style = MaterialTheme.typography.bodySmall)
+                    Text("حاضر: $presentCount", style = MaterialTheme.typography.bodySmall, color = Color(0xFF2E7D32))
+                    Text("غائب: $absentCount", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text("متأخر: $lateCount", style = MaterialTheme.typography.bodySmall, color = Color(0xFFEF6C00))
+                }
             }
         }
-        Spacer(Modifier.height(8.dp))
+
+        Spacer(Modifier.height(10.dp))
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(students) { student ->
                 val currentStatus = attendance[student.id]
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -240,7 +346,8 @@ fun AttendanceScreen(vm: ClassroomViewModel) {
                                 FilterChip(
                                     selected = currentStatus == status,
                                     onClick = { vm.setAttendance(student.id, status) },
-                                    label = { Text(status.label) }
+                                    label = { Text(status.label) },
+                                    shape = RoundedCornerShape(10.dp)
                                 )
                             }
                         }
@@ -286,7 +393,9 @@ fun BehaviorTrackingScreen(vm: ClassroomViewModel) {
         items(students) { student ->
             Card(
                 onClick = { selectedStudent = student },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth(),
@@ -295,7 +404,17 @@ fun BehaviorTrackingScreen(vm: ClassroomViewModel) {
                 ) {
                     Text(student.fullName, fontWeight = FontWeight.SemiBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("رصد مشاركة / سلوك", color = MaterialTheme.colorScheme.primary)
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = "رصد مشاركة / سلوك",
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                         IconButton(onClick = { studentToDelete = student }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
@@ -367,31 +486,39 @@ fun ManageBehaviorsScreen(vm: ClassroomViewModel) {
     var isPositive by remember { mutableStateOf(true) }
 
     Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("إضافة سلوك أو بند مشاركة جديد", fontWeight = FontWeight.Bold)
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("اسم السلوك (مثال: حل مسألة على السبورة)") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = pointsText,
                         onValueChange = { pointsText = it.filter { ch -> ch.isDigit() } },
                         label = { Text("النقاط") },
-                        modifier = Modifier.width(100.dp)
+                        modifier = Modifier.width(100.dp),
+                        shape = RoundedCornerShape(12.dp)
                     )
                     FilterChip(
                         selected = isPositive,
                         onClick = { isPositive = true },
-                        label = { Text("إيجابي (+)") }
+                        label = { Text("إيجابي (+)") },
+                        shape = RoundedCornerShape(10.dp)
                     )
                     FilterChip(
                         selected = !isPositive,
                         onClick = { isPositive = false },
-                        label = { Text("ملاحظة (-)") }
+                        label = { Text("ملاحظة (-)") },
+                        shape = RoundedCornerShape(10.dp)
                     )
                 }
                 Button(
@@ -400,7 +527,8 @@ fun ManageBehaviorsScreen(vm: ClassroomViewModel) {
                         vm.addBehaviorType(title, pts, isPositive)
                         title = ""
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("حفظ السلوك")
                 }
@@ -411,16 +539,25 @@ fun ManageBehaviorsScreen(vm: ClassroomViewModel) {
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(behaviors) { behavior ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
                     Row(
                         modifier = Modifier.padding(12.dp).fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val sign = if (behavior.points > 0) "+" else ""
-                        Text("${behavior.title} ($sign${behavior.points})")
+                        val badgeColor = if (behavior.isPositive) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+                        Text(
+                            text = "${behavior.title} ($sign${behavior.points})",
+                            color = badgeColor,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         IconButton(onClick = { vm.deleteBehaviorType(behavior) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "حذف")
+                            Icon(Icons.Default.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -454,7 +591,8 @@ fun ReportsScreen(vm: ClassroomViewModel, classroomName: String) {
                 FilterChip(
                     selected = reportPeriod == period,
                     onClick = { vm.updateReportPeriod(period) },
-                    label = { Text(period.label) }
+                    label = { Text(period.label) },
+                    shape = RoundedCornerShape(10.dp)
                 )
             }
         }
@@ -466,13 +604,15 @@ fun ReportsScreen(vm: ClassroomViewModel, classroomName: String) {
             ) {
                 OutlinedButton(
                     onClick = { openDatePicker(customStart) { vm.updateCustomDates(it, customEnd) } },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("من: $customStart")
                 }
                 OutlinedButton(
                     onClick = { openDatePicker(customEnd) { vm.updateCustomDates(customStart, it) } },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Text("إلى: $customEnd")
                 }
@@ -490,7 +630,8 @@ fun ReportsScreen(vm: ClassroomViewModel, classroomName: String) {
                 val file = ReportExporter.exportClassReportCsv(context, classroomName, activeRange, reports)
                 ReportExporter.shareCsvFile(context, file)
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
         ) {
             Icon(Icons.Default.FileDownload, contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -501,7 +642,11 @@ fun ReportsScreen(vm: ClassroomViewModel, classroomName: String) {
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(reports) { item ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
