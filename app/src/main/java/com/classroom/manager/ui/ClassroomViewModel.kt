@@ -35,7 +35,7 @@ class ClassroomViewModel(application: Application) : AndroidViewModel(applicatio
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-  val dailyAttendance = combine(_selectedClassId, _selectedDate) { id, date -> id to date }
+    val dailyAttendance = combine(_selectedClassId, _selectedDate) { id, date -> id to date }
         .flatMapLatest { (classId, date) ->
             if (classId == null) flowOf(emptyList())
             else dao.getAttendanceForDate(classId, date)
@@ -69,8 +69,27 @@ class ClassroomViewModel(application: Application) : AndroidViewModel(applicatio
         combine(_selectedClassId, activeDateRange) { id, range ->
             id to range
         }.flatMapLatest { (classId, range) ->
-            if (classId == null) flowOf(emptyList())
-            else dao.getClassReportByDateRange(classId, range.startDate, range.endDate)
+            if (classId == null) {
+                flowOf(emptyList())
+            } else {
+                dao.getClassReportByDateRange(classId, range.startDate, range.endDate)
+                    .flatMapLatest { summaries ->
+                        if (summaries.isEmpty()) {
+                            flowOf(emptyList())
+                        } else {
+                            val detailFlows = summaries.map { summary ->
+                                dao.getDetailedBehaviorsForStudent(
+                                    studentId = summary.studentId,
+                                    startDate = range.startDate,
+                                    endDate = range.endDate
+                                ).map { details ->
+                                    summary.copy(behaviorDetails = details)
+                                }
+                            }
+                            combine(detailFlows) { it.toList() }
+                        }
+                    }
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
@@ -168,7 +187,8 @@ class ClassroomViewModel(application: Application) : AndroidViewModel(applicatio
             dao.deleteBehaviorType(behavior)
         }
     }
-fun deleteStudent(student: Student) {
+
+    fun deleteStudent(student: Student) {
         viewModelScope.launch {
             dao.deleteStudent(student)
         }
@@ -183,6 +203,7 @@ fun deleteStudent(student: Student) {
             dao.deleteClassroom(classroom)
         }
     }
+
     fun updateReportPeriod(period: ReportPeriod) {
         _reportPeriod.value = period
     }
