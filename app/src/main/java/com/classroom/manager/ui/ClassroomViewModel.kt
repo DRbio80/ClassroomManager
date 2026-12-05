@@ -83,7 +83,9 @@ class ClassroomViewModel(application: Application) : AndroidViewModel(applicatio
                                     startDate = range.startDate,
                                     endDate = range.endDate
                                 ).map { details ->
-                                    summary.copy(behaviorDetails = details)
+                                    summary.copy().apply {
+                                        behaviorDetails = details
+                                    }
                                 }
                             }
                             combine(detailFlows) { it.toList() }
