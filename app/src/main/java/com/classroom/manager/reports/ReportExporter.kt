@@ -1,5 +1,6 @@
 package com.classroom.manager.reports
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -51,18 +52,27 @@ object ReportExporter {
         return file
     }
 
-    fun shareCsvFile(context: Context, file: File) {
-        val authority = "${context.packageName}.fileprovider"
-        val uri = FileProvider.getUriForFile(context, authority, file)
+    fun shareCsvFile(context: Context, file: File): Boolean {
+        return try {
+            val authority = "${context.packageName}.fileprovider"
+            val uri = FileProvider.getUriForFile(context, authority, file)
 
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/csv"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, file.name)
+                clipData = ClipData.newUri(context.contentResolver, file.name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+
+            val chooser = Intent.createChooser(shareIntent, "مشاركة ملف التقرير (CSV)").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(chooser)
+            true
+        } catch (_: Exception) {
+            false
         }
-        val chooser = Intent.createChooser(intent, "مشاركة ملف التقرير (CSV)")
-        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(chooser)
     }
 
     fun buildStudentSummaryText(
@@ -75,19 +85,23 @@ object ReportExporter {
             الفصل: $classroomName
             الفترة: من ${dateRange.startDate} إلى ${dateRange.endDate}
             الطالب: ${student.fullName}
-            • الحضور: ${student.presentCount} | الغياب: ${student.absentCount} | التأخر: ${student.lateCount}
-            • السلوك الإيجابي والمشاركة: ${student.positiveCount} | الملاحظات: ${student.negativeCount}
-            • إجمالي النقاط: ${student.totalPoints}
+- الحضور: ${student.presentCount} | الغياب: ${student.absentCount} | التأخر: ${student.lateCount}
+- السلوك الإيجابي والمشاركة: ${student.positiveCount} | الملاحظات: ${student.negativeCount}
+- إجمالي النقاط: ${student.totalPoints}
         """.trimIndent()
     }
 
-    fun shareTextSummary(context: Context, text: String, title: String = "مشاركة التقرير") {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
+    fun shareTextSummary(context: Context, text: String, title: String = "مشاركة التقرير"): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            val chooser = Intent.createChooser(intent, title)
+            context.startActivity(chooser)
+            true
+        } catch (_: Exception) {
+            false
         }
-        val chooser = Intent.createChooser(intent, title)
-        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(chooser)
     }
 }
