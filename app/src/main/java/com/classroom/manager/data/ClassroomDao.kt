@@ -7,6 +7,14 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class BehaviorDetailEntry(
+    val title: String,
+    val points: Int,
+    val isPositive: Boolean,
+    val date: String,
+    val note: String = ""
+)
+
 data class StudentReportSummary(
     val studentId: Int,
     val fullName: String,
@@ -15,16 +23,18 @@ data class StudentReportSummary(
     val lateCount: Int,
     val totalPoints: Int,
     val positiveCount: Int,
-    val negativeCount: Int
+    val negativeCount: Int,
+    val behaviorDetails: List<BehaviorDetailEntry> = emptyList()
 )
 
 @Dao
 interface ClassroomDao {
-@Delete
+    @Delete
     suspend fun deleteStudent(student: Student)
 
     @Delete
     suspend fun deleteClassroom(classroom: Classroom)
+
     @Insert
     suspend fun insertClassroom(classroom: Classroom): Long
 
@@ -70,6 +80,25 @@ interface ClassroomDao {
         startDate: String,
         endDate: String
     ): Flow<List<StudentBehaviorLog>>
+
+    @Query("""
+        SELECT
+            bt.title AS title,
+            bt.points AS points,
+            bt.isPositive AS isPositive,
+            sl.date AS date,
+            sl.note AS note
+        FROM student_logs sl
+        JOIN behavior_types bt ON sl.behaviorId = bt.id
+        WHERE sl.studentId = :studentId
+        AND sl.date BETWEEN :startDate AND :endDate
+        ORDER BY sl.date DESC, sl.id DESC
+    """)
+    fun getDetailedBehaviorsForStudent(
+        studentId: Int,
+        startDate: String,
+        endDate: String
+    ): Flow<List<BehaviorDetailEntry>>
 
     @Query("""
         SELECT
