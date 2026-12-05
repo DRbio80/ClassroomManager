@@ -30,8 +30,20 @@ object ReportExporter {
         FileOutputStream(file).use { fos ->
             fos.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
             OutputStreamWriter(fos, Charsets.UTF_8).use { writer ->
-                writer.appendLine("الفصل,من تاريخ,إلى تاريخ,اسم الطالب,أيام الحضور,أيام الغياب,مرات التأخر,مشاركات/سلوك إيجابي,ملاحظات سلبية,إجمالي النقاط")
+                writer.appendLine("الفصل,من تاريخ,إلى تاريخ,اسم الطالب,أيام الحضور,أيام الغياب,مرات التأخر,مشاركات/سلوك إيجابي,ملاحظات سلبية,إجمالي النقاط,تفاصيل السلوكيات")
                 reports.forEach { item ->
+                    val detailsText = if (item.behaviorDetails.isEmpty()) {
+                        "لا يوجد"
+                    } else {
+                        item.behaviorDetails.joinToString(" | ") { d ->
+                            val sign = if (d.isPositive) {
+                                if (d.points >= 0) "+${d.points}" else d.points.toString()
+                            } else {
+                                if (d.points > 0) "-${d.points}" else d.points.toString()
+                            }
+                            "${d.title} ($sign) [${d.date}]"
+                        }
+                    }
                     val line = listOf(
                         escapeCsv(classroomName),
                         escapeCsv(dateRange.startDate),
@@ -42,7 +54,8 @@ object ReportExporter {
                         item.lateCount.toString(),
                         item.positiveCount.toString(),
                         item.negativeCount.toString(),
-                        item.totalPoints.toString()
+                        item.totalPoints.toString(),
+                        escapeCsv(detailsText)
                     ).joinToString(",")
                     writer.appendLine(line)
                 }
@@ -80,14 +93,40 @@ object ReportExporter {
         dateRange: DateRange,
         student: StudentReportSummary
     ): String {
+        val positiveItems = student.behaviorDetails.filter { it.isPositive }
+        val negativeItems = student.behaviorDetails.filter { !it.isPositive }
+
+        val positiveSection = if (positiveItems.isEmpty()) {
+            "- السلوك الإيجابي والمشاركة (${student.positiveCount}): لا يوجد"
+        } else {
+            val lines = positiveItems.joinToString("\n") { entry ->
+                val sign = if (entry.points >= 0) "+" else ""
+                val notePart = if (entry.note.isNotBlank()) " (${entry.note})" else ""
+                "  • ${entry.title}: $sign${entry.points} نقطة - ${entry.date}$notePart"
+            }
+            "- السلوك الإيجابي والمشاركة (${student.positiveCount}):\n$lines"
+        }
+
+        val negativeSection = if (negativeItems.isEmpty()) {
+            "- الملاحظات السلبية (${student.negativeCount}): لا يوجد"
+        } else {
+            val lines = negativeItems.joinToString("\n") { entry ->
+                val formattedPts = if (entry.points > 0) "-${entry.points}" else entry.points.toString()
+                val notePart = if (entry.note.isNotBlank()) " (${entry.note})" else ""
+                "  • ${entry.title}: $formattedPts نقطة - ${entry.date}$notePart"
+            }
+            "- الملاحظات السلبية (${student.negativeCount}):\n$lines"
+        }
+
         return """
             تقرير متابعة طالب
             الفصل: $classroomName
             الفترة: من ${dateRange.startDate} إلى ${dateRange.endDate}
             الطالب: ${student.fullName}
-- الحضور: ${student.presentCount} | الغياب: ${student.absentCount} | التأخر: ${student.lateCount}
-- السلوك الإيجابي والمشاركة: ${student.positiveCount} | الملاحظات: ${student.negativeCount}
-- إجمالي النقاط: ${student.totalPoints}
+            - الحضور: ${student.presentCount} | الغياب: ${student.absentCount} | التأخر: ${student.lateCount}
+            $positiveSection
+            $negativeSection
+            - إجمالي النقاط: ${student.totalPoints}
         """.trimIndent()
     }
 
